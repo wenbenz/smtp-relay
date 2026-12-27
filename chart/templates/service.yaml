@@ -8,9 +8,6 @@ spec:
   selector:
     {{- include "labels" . | nindent 4 }}
   ports:
-    - name: smtp
-      port: {{ .Values.service.port }}
-      targetPort: smtp
     {{- range .Values.senders }}
     - name: smtp-{{ .port }}
       port: {{ .port }}

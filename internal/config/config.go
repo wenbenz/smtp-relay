@@ -10,7 +10,6 @@ import (
 )
 
 type Config struct {
-	Port            int           `yaml:"port"`
 	MaxSessions     int           `yaml:"maxSessions"`
 	MaxRecipients   int           `yaml:"maxRecipients"`
 	MaxMessageBytes int64         `yaml:"maxMessageBytes"`
@@ -25,19 +24,16 @@ type Sender struct {
 	Email string `yaml:"email"`
 }
 
-// Credentials are the mail server's login, and the sender for mail without one.
+// Credentials are the mail server's login.
 type Credentials struct {
 	Host     string `yaml:"host"`
 	Port     int    `yaml:"port"`
 	Username string `yaml:"username"`
 	Password string `yaml:"password"`
-	From     string `yaml:"from"`
-	Name     string `yaml:"name"`
 }
 
 func Default() Config {
 	return Config{
-		Port:            2525,
 		MaxSessions:     10,
 		MaxRecipients:   50,
 		MaxMessageBytes: 5 << 20,
@@ -45,17 +41,17 @@ func Default() Config {
 	}
 }
 
-// Load returns the defaults, overridden by the file at path unless that is empty.
+// Load returns the defaults, overridden by the file at path.
 func Load(path string) (Config, error) {
 	c := Default()
-	if path == "" {
-		return c, nil
-	}
 	if err := decode(path, &c); err != nil {
 		return c, err
 	}
 	if c.MaxSessions < 1 || c.Timeout <= 0 {
 		return c, fmt.Errorf("%s: maxSessions and timeout must be positive", path)
+	}
+	if len(c.Senders) == 0 {
+		return c, fmt.Errorf("%s: at least one sender is required", path)
 	}
 	for _, s := range c.Senders {
 		if s.Port == 0 || s.Name == "" || s.Email == "" {
@@ -70,8 +66,8 @@ func LoadCredentials(path string) (Credentials, error) {
 	if err := decode(path, &c); err != nil {
 		return c, err
 	}
-	if c.Host == "" || c.Port == 0 || c.Username == "" || c.Password == "" || c.From == "" {
-		return c, fmt.Errorf("%s: host, port, username, password and from are required", path)
+	if c.Host == "" || c.Port == 0 || c.Username == "" || c.Password == "" {
+		return c, fmt.Errorf("%s: host, port, username and password are required", path)
 	}
 	return c, nil
 }

@@ -33,15 +33,11 @@ func New(cfg config.Config, creds config.Credentials) *Relay {
 	return &Relay{cfg: cfg, creds: creds, slots: make(chan struct{}, cfg.MaxSessions)}
 }
 
-// ListenAndServe serves the main port and every sender's port.
+// ListenAndServe serves every sender's port.
 func (r *Relay) ListenAndServe(ctx context.Context) error {
-	ports := []int{r.cfg.Port}
-	for _, s := range r.cfg.Senders {
-		ports = append(ports, s.Port)
-	}
 	var listeners []net.Listener
-	for _, port := range ports {
-		l, err := net.Listen("tcp", ":"+strconv.Itoa(port))
+	for _, s := range r.cfg.Senders {
+		l, err := net.Listen("tcp", ":"+strconv.Itoa(s.Port))
 		if err != nil {
 			return err
 		}
@@ -83,34 +79,28 @@ func (r *Relay) newSession(c *smtp.Conn) (smtp.Session, error) {
 	default:
 		return nil, &smtp.SMTPError{Code: 421, EnhancedCode: smtp.EnhancedCode{4, 7, 0}, Message: "Too many connections"}
 	}
-	s := &session{relay: r, client: c.Conn().RemoteAddr()}
 	port := c.Conn().LocalAddr().(*net.TCPAddr).Port
-	if i := slices.IndexFunc(r.cfg.Senders, func(s config.Sender) bool { return s.Port == port }); i >= 0 {
-		s.sender = &r.cfg.Senders[i]
-	}
-	return s, nil
+	i := slices.IndexFunc(r.cfg.Senders, func(s config.Sender) bool { return s.Port == port })
+	return &session{relay: r, client: c.Conn().RemoteAddr(), sender: r.cfg.Senders[i]}, nil
 }
 
 // session is one client's connection.
 type session struct {
 	relay  *Relay
 	client net.Addr
-	sender *config.Sender // nil on the main port
-	from   string
+	sender config.Sender
 	to     []string
 }
 
-func (s *session) Reset() { s.from, s.to = "", nil }
+func (s *session) Reset() { s.to = nil }
 
 func (s *session) Logout() error {
 	<-s.relay.slots
 	return nil
 }
 
-func (s *session) Mail(from string, _ *smtp.MailOptions) error {
-	s.from = from
-	return nil
-}
+// Mail ignores the client's sender, as Data does the one in the From header.
+func (s *session) Mail(string, *smtp.MailOptions) error { return nil }
 
 func (s *session) Rcpt(to string, _ *smtp.RcptOptions) error {
 	s.to = append(s.to, to)
@@ -126,13 +116,8 @@ func (s *session) Data(r io.Reader) error {
 	if bytes.Count(msg, []byte("\r")) != bytes.Count(msg, []byte("\r\n")) {
 		return &smtp.SMTPError{Code: 550, EnhancedCode: smtp.EnhancedCode{5, 6, 0}, Message: "Bare CR not allowed"}
 	}
-	from := s.from
-	if s.sender != nil {
-		from, msg = s.sender.Email, setFrom(msg, s.sender.Name, s.sender.Email)
-	} else if from, msg, err = fillSender(from, msg, s.relay.creds); err != nil {
-		return err
-	}
-	err = s.relay.send(from, s.to, msg)
+	msg = setFrom(msg, s.sender.Name, s.sender.Email)
+	err = s.relay.send(s.sender.Email, s.to, msg)
 	log.Printf("%s: %d recipients, %d bytes, error: %v", s.client, len(s.to), len(msg), err)
 	return reply(err)
 }

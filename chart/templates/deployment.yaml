@@ -37,15 +37,13 @@ spec:
             - name: GOMEMLIMIT
               value: 200MiB
           ports:
-            - name: smtp
-              containerPort: {{ .Values.config.port }}
             {{- range .Values.senders }}
             - name: smtp-{{ .port }}
               containerPort: {{ .port }}
             {{- end }}
           readinessProbe:
             tcpSocket:
-              port: smtp
+              port: {{ (first .Values.senders).port }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           securityContext:

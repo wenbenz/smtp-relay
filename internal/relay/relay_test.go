@@ -84,19 +84,25 @@ func TestRelay(t *testing.T) {
 	upListener := listen(t)
 	go up.Serve(upListener)
 
-	mainPort, senderPort := listen(t), listen(t)
+	one, two := listen(t), listen(t)
 	cfg := config.Default()
-	cfg.Senders = []config.Sender{{Port: port(senderPort), Name: "App", Email: "app@example.com"}}
+	cfg.Senders = []config.Sender{
+		{Port: port(one), Name: "One", Email: "one@example.com"},
+		{Port: port(two), Name: "Two", Email: "two@example.com"},
+	}
 	creds := config.Credentials{
 		Host: "127.0.0.1", Port: port(upListener),
-		Username: "user", Password: "pass", From: "default@example.com", Name: "Default",
+		Username: "user", Password: "pass",
 	}
 	start := func(cfg config.Config, creds config.Credentials, roots *x509.CertPool, listeners ...net.Listener) {
+		for _, l := range listeners {
+			cfg.Senders = append(cfg.Senders, config.Sender{Port: port(l), Name: "App", Email: "app@example.com"})
+		}
 		r := New(cfg, creds)
 		r.roots = roots
 		go r.serve(t.Context(), listeners...)
 	}
-	start(cfg, creds, roots, mainPort, senderPort)
+	start(cfg, creds, roots, one, two)
 
 	const to, body = "someone@example.org", "Subject: hi\r\n\r\nbody\r\n"
 	sendBody := func(l net.Listener, to, body string) error {
@@ -105,13 +111,13 @@ func TestRelay(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer c.Close()
-		return c.SendMail("", []string{to}, strings.NewReader("From: Other <other@example.com>\r\n"+body))
+		return c.SendMail("other@example.com", []string{to}, strings.NewReader("From: Other <other@example.com>\r\n"+body))
 	}
 	send := func(l net.Listener, to string) error { return sendBody(l, to, body) }
 
 	for l, want := range map[net.Listener]message{
-		mainPort:   {"other@example.com", "From: Other <other@example.com>\r\n" + body},
-		senderPort: {"app@example.com", "From: \"App\" <app@example.com>\r\n" + body},
+		one: {"one@example.com", "From: \"One\" <one@example.com>\r\n" + body},
+		two: {"two@example.com", "From: \"Two\" <two@example.com>\r\n" + body},
 	} {
 		if err := send(l, to); err != nil {
 			t.Fatal(err)
@@ -128,9 +134,9 @@ func TestRelay(t *testing.T) {
 			t.Errorf("got %v, want %d %s", err, code, text)
 		}
 	}
-	wantError(send(mainPort, "rejected@example.org"), 553, "no such user")
+	wantError(send(one, "rejected@example.org"), 553, "no such user")
 
-	wantError(sendBody(senderPort, to, "X: a\rFrom: evil@example.com\r\n"+body), 550, "Bare CR not allowed")
+	wantError(sendBody(one, to, "X: a\rFrom: evil@example.com\r\n"+body), 550, "Bare CR not allowed")
 
 	untrusting := listen(t)
 	start(cfg, creds, x509.NewCertPool(), untrusting)
@@ -158,6 +164,7 @@ func TestRelay(t *testing.T) {
 	stopping := listen(t)
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()
+	cfg.Senders = []config.Sender{{Port: port(stopping), Name: "App", Email: "app@example.com"}}
 	r := New(cfg, creds)
 	r.roots = roots
 	stopped := make(chan error)

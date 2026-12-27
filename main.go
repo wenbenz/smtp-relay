@@ -1,5 +1,5 @@
 // Accepts mail without a login and passes it on to one SMTP server, adding
-// that server's login and, where needed, the sender.
+// that server's login and the sender set for the port it arrived on.
 package main
 
 import (
@@ -14,7 +14,7 @@ import (
 )
 
 func main() {
-	configPath := flag.String("config", "", "optional config YAML")
+	configPath := flag.String("config", "config.yaml", "config YAML")
 	credentialsPath := flag.String("credentials", "credentials.yaml", "SMTP server credentials YAML")
 	flag.Parse()
 

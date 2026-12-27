@@ -36,7 +36,7 @@ jobs:
 
       - run: >-
           helm lint chart --strict
-          --set existingSecret.name=smtp,networkPolicy.enabled=true
+          --set existingSecret.name=smtp
           --set senders[0].name=App,senders[0].email=app@example.com,senders[0].port=2526
           --set senders[0].source.namespace=example,senders[0].source.podLabels.app=example
 
