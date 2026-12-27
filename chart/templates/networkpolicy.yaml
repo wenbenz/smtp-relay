@@ -1,0 +1,66 @@
+{{- if and .Values.senders (not .Values.networkPolicy.enabled) }}
+{{- fail "senders need networkPolicy.enabled, which is what enforces their source" }}
+{{- end }}
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "labels" . | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  {{- if or .Values.senders .Values.networkPolicy.from }}
+  ingress:
+    {{- /* A rule with an empty `from` would allow everyone. */}}
+    {{- with .Values.networkPolicy.from }}
+    - from:
+        {{- toYaml . | nindent 8 }}
+      ports:
+        - protocol: TCP
+          port: {{ $.Values.config.port }}
+    {{- end }}
+    {{- range .Values.senders }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .source.namespace }}
+          {{- with .source.podLabels }}
+          podSelector:
+            matchLabels:
+              {{- toYaml . | nindent 14 }}
+          {{- end }}
+      ports:
+        - protocol: TCP
+          port: {{ .port }}
+    {{- end }}
+  {{- end }}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # The upstream server, by port: policies can't match host names.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 169.254.0.0/16
+      ports:
+        - protocol: TCP
+          port: {{ .Values.networkPolicy.upstreamPort }}
+{{- end }}

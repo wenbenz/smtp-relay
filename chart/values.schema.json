@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "properties": {
+    "senders": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "email", "port", "source"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "email": { "type": "string", "minLength": 1 },
+          "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+          "source": {
+            "type": "object",
+            "required": ["namespace"],
+            "additionalProperties": false,
+            "properties": {
+              "namespace": { "type": "string", "minLength": 1 },
+              "podLabels": { "type": "object" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

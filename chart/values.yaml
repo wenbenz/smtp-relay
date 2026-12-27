@@ -1,0 +1,59 @@
+image:
+  repository: ghcr.io/wenbenz/smtp-relay
+  # Defaults to the chart's appVersion.
+  tag: ""
+
+# Required. An existing Secret whose key holds the credentials YAML described in the README.
+# Restart the relay when it changes.
+existingSecret:
+  name: ""
+  key: credentials.yaml
+
+# The relay's config YAML. These are its defaults.
+config:
+  port: 2525
+  # Connections at a time; more get a temporary error.
+  maxSessions: 10
+  maxRecipients: 50
+  # Messages are held in memory: raise resources.limits.memory along with this or maxSessions.
+  maxMessageBytes: 5242880
+  # For each read and write to the client, and for the whole exchange with the server.
+  timeout: 1m
+
+# Callers with a fixed identity. Mail from `source` to `port` is always sent as this name and email,
+# whatever the mail itself says. Needs networkPolicy.enabled, which keeps everyone else off the port.
+#   - name: Example App
+#     email: app@example.com
+#     port: 2526
+#     source:
+#       namespace: example
+#       # Optional. Without it, the whole namespace may send.
+#       podLabels:
+#         app: example
+senders: []
+
+service:
+  port: 2525
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 16Mi
+  limits:
+    # Keep this above GOMEMLIMIT (100MiB, set in the template).
+    memory: 128Mi
+
+nodeSelector: {}
+
+networkPolicy:
+  # The relay asks clients for no login, so without a policy anything that can reach it can send,
+  # as any address the server accepts.
+  enabled: false
+  # NetworkPolicyPeers allowed to send on the main port, choosing their own sender. Empty means nobody. For example, labelled pods in any namespace:
+  #   - namespaceSelector: {}
+  #     podSelector:
+  #       matchLabels:
+  #         smtp-relay-client: "true"
+  from: []
+  # The server's port in the credentials, for the egress rule.
+  upstreamPort: 587
