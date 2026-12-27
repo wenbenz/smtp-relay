@@ -18,7 +18,9 @@ func (r *Relay) send(from string, to []string, msg []byte) error {
 		return err
 	}
 	defer conn.Close()
-	conn.SetDeadline(deadline)
+	if err := conn.SetDeadline(deadline); err != nil {
+		return err
+	}
 
 	c, err := r.login(conn)
 	if err != nil {
@@ -43,7 +45,7 @@ func (r *Relay) send(from string, to []string, msg []byte) error {
 	if err := w.Close(); err != nil {
 		return err
 	}
-	c.Quit()
+	_ = c.Quit() // the server has already accepted the mail
 	return nil
 }
 

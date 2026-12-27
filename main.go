@@ -27,8 +27,9 @@ func main() {
 		log.Fatal(err)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
-	defer stop()
-	if err := relay.New(cfg, creds).ListenAndServe(ctx); err != nil {
+	err = relay.New(cfg, creds).ListenAndServe(ctx)
+	stop()
+	if err != nil {
 		log.Fatal(err)
 	}
 }

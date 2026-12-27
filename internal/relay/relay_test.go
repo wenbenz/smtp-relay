@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
@@ -93,10 +94,7 @@ func TestRelay(t *testing.T) {
 	start := func(cfg config.Config, creds config.Credentials, roots *x509.CertPool, listeners ...net.Listener) {
 		r := New(cfg, creds)
 		r.roots = roots
-		s := r.server()
-		for _, l := range listeners {
-			go s.Serve(l)
-		}
+		go r.serve(t.Context(), listeners...)
 	}
 	start(cfg, creds, roots, mainPort, senderPort)
 
@@ -156,6 +154,37 @@ func TestRelay(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantError(send(full, to), 421, "Too many connections")
+
+	stopping := listen(t)
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	r := New(cfg, creds)
+	r.roots = roots
+	stopped := make(chan error)
+	go func() { stopped <- r.serve(ctx, stopping) }()
+	open, err := smtp.Dial(stopping.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer open.Close()
+	if err := open.Hello("open"); err != nil {
+		t.Fatal(err)
+	}
+	stop()
+	for err == nil { // until it stops accepting connections
+		var conn net.Conn
+		if conn, err = net.Dial("tcp", stopping.Addr().String()); err == nil {
+			conn.Close()
+		}
+	}
+	if err := open.SendMail("", []string{to}, strings.NewReader(body)); err != nil {
+		t.Errorf("open connection cut off: %v", err)
+	}
+	<-got
+	open.Close()
+	if err := <-stopped; err != nil {
+		t.Errorf("shutdown: %v", err)
+	}
 }
 
 func port(l net.Listener) int { return l.Addr().(*net.TCPAddr).Port }

@@ -33,20 +33,28 @@ func New(cfg config.Config, creds config.Credentials) *Relay {
 	return &Relay{cfg: cfg, creds: creds, slots: make(chan struct{}, cfg.MaxSessions)}
 }
 
-// ListenAndServe serves the main port and every sender's port until one fails or
-// ctx is done, then lets open connections finish.
+// ListenAndServe serves the main port and every sender's port.
 func (r *Relay) ListenAndServe(ctx context.Context) error {
 	ports := []int{r.cfg.Port}
 	for _, s := range r.cfg.Senders {
 		ports = append(ports, s.Port)
 	}
-	server, failed := r.server(), make(chan error)
+	var listeners []net.Listener
 	for _, port := range ports {
 		l, err := net.Listen("tcp", ":"+strconv.Itoa(port))
 		if err != nil {
 			return err
 		}
 		log.Printf("listening on %s", l.Addr())
+		listeners = append(listeners, l)
+	}
+	return r.serve(ctx, listeners...)
+}
+
+// serve runs until a listener fails or ctx is done, then lets open connections finish.
+func (r *Relay) serve(ctx context.Context, listeners ...net.Listener) error {
+	server, failed := r.server(), make(chan error, len(listeners))
+	for _, l := range listeners {
 		go func() { failed <- server.Serve(l) }()
 	}
 	select {
