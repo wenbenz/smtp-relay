@@ -81,34 +81,6 @@ senders:
 
 Pods matching `source` send to `smtp-relay.<namespace>.svc:2526`, and their mail always goes out as `Example App <app@example.com>`. The NetworkPolicy keeps everyone else off that port, so the cluster's network plugin must enforce NetworkPolicies. Pods are matched by label because policies can't match pod names. Leave out `podLabels` to allow the whole namespace.
 
-### Credentials from OpenBao
-
-With the [External Secrets Operator](https://external-secrets.io), this creates the Secret from an OpenBao entry that has the username and password:
-
-```yaml
-apiVersion: external-secrets.io/v1
-kind: ExternalSecret
-metadata:
-  name: smtp-login
-spec:
-  secretStoreRef:
-    kind: ClusterSecretStore
-    name: openbao
-  dataFrom:
-    - extract:
-        key: path/to/smtp-login
-  target:
-    template:
-      data:
-        credentials.yaml: |
-          host: smtp.example.com
-          port: 587
-          username: {{ .username | toJson }}
-          password: {{ .password | toJson }}
-          from: no-reply@example.com
-          name: Example
-```
-
 ## Release
 
 Push a `v*.*.*` tag. CI publishes the image `ghcr.io/wenbenz/smtp-relay` and the chart `ghcr.io/wenbenz/charts/smtp-relay` with that version.
