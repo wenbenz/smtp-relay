@@ -17,7 +17,7 @@ config:
   maxRecipients: 50
   # Messages are held in memory: raise resources.limits.memory along with this or maxSessions.
   maxMessageBytes: 5242880
-  # For each read and write to the client, and for the whole exchange with the server.
+  # For each command or message from the client, and for the whole exchange with the server.
   timeout: 1m
 
 # Callers with a fixed identity. Mail from `source` to `port` is always sent as this name and email,

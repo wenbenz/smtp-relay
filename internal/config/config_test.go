@@ -30,6 +30,9 @@ func TestLoad(t *testing.T) {
 	if _, err := Load(write(t, "prot: 25")); err == nil {
 		t.Error("misspelled setting accepted")
 	}
+	if _, err := Load(write(t, "timeout: 0s")); err == nil {
+		t.Error("zero timeout accepted")
+	}
 	if _, err := Load(write(t, "senders: [{port: 2526, name: App}]")); err == nil {
 		t.Error("sender without an email accepted")
 	}

@@ -129,13 +129,13 @@ func (s *session) Data(r io.Reader) error {
 	return reply(err)
 }
 
-// reply passes on the mail server's answer. Any other failure is temporary.
+// reply passes on the mail server's refusal. Any other failure is temporary.
 func reply(err error) error {
 	if err == nil {
 		return nil
 	}
 	var answer *textproto.Error
-	if errors.As(err, &answer) {
+	if errors.As(err, &answer) && answer.Code >= 400 {
 		// The message already starts with the server's enhanced code, if it sent one.
 		return &smtp.SMTPError{Code: answer.Code, EnhancedCode: smtp.NoEnhancedCode, Message: answer.Msg}
 	}

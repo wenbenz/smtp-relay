@@ -54,6 +54,9 @@ func Load(path string) (Config, error) {
 	if err := decode(path, &c); err != nil {
 		return c, err
 	}
+	if c.MaxSessions < 1 || c.Timeout <= 0 {
+		return c, fmt.Errorf("%s: maxSessions and timeout must be positive", path)
+	}
 	for _, s := range c.Senders {
 		if s.Port == 0 || s.Name == "" || s.Email == "" {
 			return c, fmt.Errorf("%s: senders need a port, name and email", path)
