@@ -1,0 +1,7 @@
+apiVersion: v2
+name: smtp-relay
+description: Relays mail to an SMTP server, adding its login
+type: application
+# CI replaces both versions with the release tag.
+version: 0.1.0
+appVersion: "0.1.0"

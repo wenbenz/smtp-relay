@@ -1,0 +1,70 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "labels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "labels" . | nindent 8 }}
+      annotations:
+        # Restarts the relay when its config changes.
+        checksum/config: {{ include "config" . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: relay
+          image: {{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}
+          args:
+            - -config=/etc/smtp-relay/config/config.yaml
+            - -credentials=/etc/smtp-relay/credentials/credentials.yaml
+          env:
+            - name: GOMEMLIMIT
+              value: 200MiB
+          ports:
+            {{- range .Values.senders }}
+            - name: smtp-{{ .port }}
+              containerPort: {{ .port }}
+            {{- end }}
+          readinessProbe:
+            tcpSocket:
+              port: {{ (first .Values.senders).port }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: config
+              mountPath: /etc/smtp-relay/config
+              readOnly: true
+            - name: credentials
+              mountPath: /etc/smtp-relay/credentials
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: {{ .Release.Name }}
+        - name: credentials
+          secret:
+            secretName: {{ required "existingSecret.name is required" .Values.existingSecret.name }}
+            items:
+              - key: {{ .Values.existingSecret.key }}
+                path: credentials.yaml

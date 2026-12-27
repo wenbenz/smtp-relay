@@ -1,0 +1,45 @@
+image:
+  repository: ghcr.io/wenbenz/smtp-relay
+  # Defaults to the chart's appVersion.
+  tag: ""
+
+# Required. An existing Secret whose key holds the credentials YAML described in the README.
+# Restart the relay when it changes.
+existingSecret:
+  name: ""
+  key: credentials.yaml
+
+# The server's port in the credentials, which the NetworkPolicy lets the relay reach.
+upstreamPort: 587
+
+# Required. Who may send, and as whom. The NetworkPolicy lets only `source` reach `port`, and mail
+# that arrives there is always sent as this name and email, whatever the mail itself says.
+#   - name: Example App
+#     email: app@example.com
+#     port: 2526
+#     source:
+#       namespace: example
+#       # Optional. Without it, the whole namespace may send.
+#       podLabels:
+#         app: example
+senders: []
+
+# The rest of the relay's config YAML. These are its defaults.
+config:
+  # Connections at a time; more get a temporary error.
+  maxSessions: 10
+  maxRecipients: 50
+  # Messages are held in memory: raise resources.limits.memory along with this or maxSessions.
+  maxMessageBytes: 5242880 # 5 MiB
+  # For each command or message from the client, and for the whole exchange with the server.
+  timeout: 1m
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 16Mi
+  limits:
+    # Keep this above GOMEMLIMIT (200MiB, set in the template).
+    memory: 256Mi
+
+nodeSelector: {}
