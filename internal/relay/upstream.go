@@ -11,12 +11,14 @@ import (
 
 // send passes one message to the mail server.
 func (r *Relay) send(from string, to []string, msg []byte) error {
-	conn, err := net.DialTimeout("tcp", net.JoinHostPort(r.creds.Host, strconv.Itoa(r.creds.Port)), r.cfg.Timeout)
+	deadline := time.Now().Add(r.cfg.Timeout)
+	dialer := net.Dialer{Deadline: deadline}
+	conn, err := dialer.Dial("tcp", net.JoinHostPort(r.creds.Host, strconv.Itoa(r.creds.Port)))
 	if err != nil {
 		return err
 	}
 	defer conn.Close()
-	defer time.AfterFunc(r.cfg.Timeout, func() { conn.Close() }).Stop()
+	conn.SetDeadline(deadline)
 
 	c, err := r.login(conn)
 	if err != nil {

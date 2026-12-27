@@ -101,7 +101,7 @@ func TestRelay(t *testing.T) {
 	start(cfg, creds, roots, mainPort, senderPort)
 
 	const to, body = "someone@example.org", "Subject: hi\r\n\r\nbody\r\n"
-	send := func(l net.Listener, to string) error {
+	sendBody := func(l net.Listener, to, body string) error {
 		c, err := smtp.Dial(l.Addr().String())
 		if err != nil {
 			t.Fatal(err)
@@ -109,6 +109,7 @@ func TestRelay(t *testing.T) {
 		defer c.Close()
 		return c.SendMail("", []string{to}, strings.NewReader("From: Other <other@example.com>\r\n"+body))
 	}
+	send := func(l net.Listener, to string) error { return sendBody(l, to, body) }
 
 	for l, want := range map[net.Listener]message{
 		mainPort:   {"other@example.com", "From: Other <other@example.com>\r\n" + body},
@@ -130,6 +131,8 @@ func TestRelay(t *testing.T) {
 		}
 	}
 	wantError(send(mainPort, "rejected@example.org"), 553, "no such user")
+
+	wantError(sendBody(senderPort, to, "X: a\rFrom: evil@example.com\r\n"+body), 550, "Bare CR not allowed")
 
 	untrusting := listen(t)
 	start(cfg, creds, x509.NewCertPool(), untrusting)

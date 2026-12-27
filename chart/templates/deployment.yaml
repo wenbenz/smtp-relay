@@ -35,7 +35,7 @@ spec:
             - -credentials=/etc/smtp-relay/credentials/credentials.yaml
           env:
             - name: GOMEMLIMIT
-              value: 100MiB
+              value: 200MiB
           ports:
             - name: smtp
               containerPort: {{ .Values.config.port }}

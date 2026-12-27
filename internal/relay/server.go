@@ -2,6 +2,8 @@
 package relay
 
 import (
+	"bytes"
+	"context"
 	"crypto/x509"
 	"errors"
 	"io"
@@ -10,11 +12,15 @@ import (
 	"net/textproto"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/emersion/go-smtp"
 
 	"github.com/wenbenz/smtp-relay/internal/config"
 )
+
+// shutdownTimeout is within the 30 seconds Kubernetes gives a pod to stop.
+const shutdownTimeout = 25 * time.Second
 
 type Relay struct {
 	cfg   config.Config
@@ -27,8 +33,9 @@ func New(cfg config.Config, creds config.Credentials) *Relay {
 	return &Relay{cfg: cfg, creds: creds, slots: make(chan struct{}, cfg.MaxSessions)}
 }
 
-// ListenAndServe serves the main port and every sender's port until one fails.
-func (r *Relay) ListenAndServe() error {
+// ListenAndServe serves the main port and every sender's port until one fails or
+// ctx is done, then lets open connections finish.
+func (r *Relay) ListenAndServe(ctx context.Context) error {
 	ports := []int{r.cfg.Port}
 	for _, s := range r.cfg.Senders {
 		ports = append(ports, s.Port)
@@ -42,7 +49,14 @@ func (r *Relay) ListenAndServe() error {
 		log.Printf("listening on %s", l.Addr())
 		go func() { failed <- server.Serve(l) }()
 	}
-	return <-failed
+	select {
+	case err := <-failed:
+		return err
+	case <-ctx.Done():
+		ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		defer cancel()
+		return server.Shutdown(ctx)
+	}
 }
 
 func (r *Relay) server() *smtp.Server {
@@ -99,6 +113,10 @@ func (s *session) Data(r io.Reader) error {
 	msg, err := io.ReadAll(r)
 	if err != nil {
 		return err
+	}
+	// Some servers read a bare CR as a line break, which could hide a second From.
+	if bytes.Count(msg, []byte("\r")) != bytes.Count(msg, []byte("\r\n")) {
+		return &smtp.SMTPError{Code: 550, EnhancedCode: smtp.EnhancedCode{5, 6, 0}, Message: "Bare CR not allowed"}
 	}
 	from := s.from
 	if s.sender != nil {

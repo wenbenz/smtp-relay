@@ -35,7 +35,7 @@ func TestFillSender(t *testing.T) {
 }
 
 func TestSetFrom(t *testing.T) {
-	msg := "To: c@example.com\r\nFrom: A\r\n <a@example.com>\r\nfrom : b@example.com\r\n" + rest
+	msg := " <evil@example.com>\r\nTo: c@example.com\r\nFrom: A\r\n <a@example.com>\r\nfrom : b@example.com\r\n" + rest
 	want := "From: \"App\" <app@example.com>\r\nTo: c@example.com\r\n" + rest
 	if got := string(setFrom([]byte(msg), "App", "app@example.com")); got != want {
 		t.Errorf("got %q, want %q", got, want)

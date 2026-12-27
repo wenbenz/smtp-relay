@@ -3,8 +3,11 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"log"
+	"os/signal"
+	"syscall"
 
 	"github.com/wenbenz/smtp-relay/internal/config"
 	"github.com/wenbenz/smtp-relay/internal/relay"
@@ -23,5 +26,9 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	log.Fatal(relay.New(cfg, creds).ListenAndServe())
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	defer stop()
+	if err := relay.New(cfg, creds).ListenAndServe(ctx); err != nil {
+		log.Fatal(err)
+	}
 }

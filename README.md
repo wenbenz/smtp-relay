@@ -40,7 +40,7 @@ Both files are read at startup only.
 ## Limits
 
 - **No client login.** Anything that can reach the relay can send, as any address the server accepts. Restrict who can reach it, e.g. with the chart's `networkPolicy`.
-- **No TLS from clients.** Mail between the app and the relay is plaintext. The connection to the server always uses STARTTLS with a verified certificate; implicit TLS (port 465) isn't supported.
+- **No TLS from clients.** Mail between the app and the relay is plaintext. The connection to the server always uses STARTTLS with a verified certificate; implicit TLS (port 465) isn't supported. The login uses `AUTH PLAIN`.
 - **No queue.** The app gets the server's answer. If the server is down, the app gets a temporary error and has to retry.
 
 ## Install

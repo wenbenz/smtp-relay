@@ -34,7 +34,7 @@ func fillSender(envelope string, msg []byte, creds config.Credentials) (string, 
 func setFrom(msg []byte, name, address string) []byte {
 	from := mail.Address{Name: name, Address: address}
 	out := []byte("From: " + from.String() + "\r\n")
-	inFrom := false
+	inFrom := true // a leading continuation line would extend the new From
 	for len(msg) > 0 {
 		end := bytes.IndexByte(msg, '\n') + 1
 		if end == 0 {

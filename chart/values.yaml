@@ -40,8 +40,8 @@ resources:
     cpu: 10m
     memory: 16Mi
   limits:
-    # Keep this above GOMEMLIMIT (100MiB, set in the template).
-    memory: 128Mi
+    # Keep this above GOMEMLIMIT (200MiB, set in the template).
+    memory: 256Mi
 
 nodeSelector: {}
 
